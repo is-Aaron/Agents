@@ -40,10 +40,10 @@ Test Script                     AgentTeams System
 
 Core pull requests use QwenPaw by default. Add one or more labels from
 `ci:harness-qwenpaw`, `ci:harness-hermes`, `ci:harness-deepseek`,
-`ci:harness-openclaw`, `ci:harness-codex`, `ci:harness-claudecode`, and
-`ci:harness-openhuman` to explicitly request those checks alongside QwenPaw.
-`ci:all` runs the full Core integration matrix and the selected Harness native
-checks for all seven runtimes. Labels are case-insensitive and accept either
+`ci:harness-openclaw`, `ci:harness-codex`, `ci:harness-claudecode`,
+`ci:harness-openhuman`, and `ci:harness-opencode` to explicitly request those
+checks alongside QwenPaw. `ci:all` runs the full Core integration matrix and the
+selected Harness native checks for all eight runtimes. Labels are case-insensitive and accept either
 colon form. Adding or removing a label refreshes the selection. Fork PRs run
 the checks that do not require secrets.
 

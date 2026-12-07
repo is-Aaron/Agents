@@ -51,7 +51,7 @@ def plan(base, head, event, ref):
 
 
 INTEGRATION_HARNESSES = ('qwenpaw', 'hermes', 'deepseek', 'openclaw')
-NATIVE_HARNESSES = ('codex', 'claudecode', 'openhuman')
+NATIVE_HARNESSES = ('codex', 'claudecode', 'openhuman', 'opencode')
 HARNESS_LABELS = {f'ci:harness-{runtime}': runtime for runtime in INTEGRATION_HARNESSES + NATIVE_HARNESSES}
 
 

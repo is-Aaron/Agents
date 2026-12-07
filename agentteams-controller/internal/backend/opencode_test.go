@@ -13,6 +13,9 @@ func TestOpenCodeRuntimeContract(t *testing.T) {
 	if got := defaultRuntime("opencode"); got != "opencode" {
 		t.Fatalf("OpenCode was silently resolved to %s", got)
 	}
+	if !SupportsAutonomousChecks(RuntimeOpenCode) {
+		t.Fatal("OpenCode implements the autonomous check adapter")
+	}
 }
 
 func TestOpenCodeRequiresItsOwnImage(t *testing.T) {

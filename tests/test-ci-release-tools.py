@@ -82,8 +82,8 @@ class PlanTests(unittest.TestCase):
     def test_full_label_selects_all_integration_and_native_checks(self):
         result = self.plan('docs/example.md', labels=['CI：ALL'])
         self.assertEqual(result['harnesses'], ['qwenpaw', 'hermes', 'deepseek', 'openclaw',
-                                              'codex', 'claudecode', 'openhuman'])
-        self.assertEqual(result['native_harnesses'], ['codex', 'claudecode', 'openhuman'])
+                                              'codex', 'claudecode', 'openhuman', 'opencode'])
+        self.assertEqual(result['native_harnesses'], ['codex', 'claudecode', 'openhuman', 'opencode'])
         self.assertTrue(result['full_matrix'] and result['run_builds'] and result['run_models'])
 
     def test_unlabel_falls_back_to_diff_and_qwenpaw(self):

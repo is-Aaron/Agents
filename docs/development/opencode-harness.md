@@ -1,27 +1,50 @@
 # OpenCode Harness candidate
 
-The native adapter lives in
-[agentteams-harness-opencode](https://github.com/agentteams-group/agentteams-harness-opencode).
-The first candidate supports Worker and Leader roles with OpenCode 2.4.1.
-Manager, encrypted Matrix rooms, Code Mode and nested subagents are not supported.
+The adapter lives in
+[is-Aaron/agentteams-harness-opencode](https://github.com/is-Aaron/agentteams-harness-opencode),
+an independently maintained fork. It supports Worker and Leader roles on
+OpenCode 2.4.5. Manager, encrypted Matrix rooms, Code Mode and nested subagents
+are not supported.
 
-Use `spec.runtime: opencode` and an explicitly built `spec.image`. Alternatively,
-configure `AGENTTEAMS_OPENCODE_WORKER_IMAGE` on the Controller. There is deliberately
-no default release image until the candidate passes the
-[Harness admission requirements](../design/harness-integration-guide.md).
-Helm exposes the optional `worker.defaultImage.opencode.repository` and `.tag`.
-The shared publication workflow accepts explicit `runtime=opencode` with a fixed
-Harness SHA; `runtime=all` retains the existing release set until admission passes.
-Use `make build-opencode-worker OPENCODE_HARNESS_DIR=/path/to/checkout` for a local build.
+## Use
 
-The adapter consumes the existing member runtime record and public Task schema;
-Core owns authorization, coordination, execution generations, files and delivery.
-Harness-native tools register against the public recovery journal. Unknown
-effects remain pending verification. Startup discovers assigned Tasks without
-requiring a new Matrix wake-up. Native sessions are optional caches and are not
-converted when switching Harnesses.
+- Set `spec.runtime: opencode` and an explicit `spec.image`, or set
+  `AGENTTEAMS_OPENCODE_WORKER_IMAGE` on the Controller (Helm:
+  `worker.defaultImage.opencode.repository` and `.tag`). There is no default
+  image until the candidate passes
+  [Harness admission](../design/harness-integration-guide.md).
+- Local build: `make build-opencode-worker OPENCODE_HARNESS_DIR=/path/to/checkout`.
+- Rebuild images made from Harness `c47ce59` or earlier. This Controller wakes
+  OpenCode with the internal `org.agentteams.coordination` event, which those
+  images ignore, so a Leader would not start planning.
 
-Local SDK tests use a deterministic model fixture. They do not establish the
-required 10 simple and 10 complex real-model runs, bidirectional switching,
-return-switch behavior, or Collector-visible Trace acceptance. Keep these gates
-open until evidence has been recorded for the frozen Core/Harness candidate.
+## Build and CI
+
+- `publish-harnesses.yml` builds `runtime=opencode` from `OPENCODE_REF` only with
+  `publish=false`. It pushes per-architecture staging images
+  (`agentteams-harness-opencode:harness-<version>-<core-sha12>-<amd64|arm64>`),
+  never a release tag. `runtime=all` excludes OpenCode. It needs the
+  `REGISTRY_USERNAME` / `REGISTRY_PASSWORD` secrets for the configured registry.
+- The `ci:harness-opencode` pull request label runs the Harness tests and image
+  smoke against the Core change.
+- Keep `OPENCODE_REF` on a Harness commit that implements the contracts below.
+
+## Core contracts used
+
+- Member runtime record, public Task schema and recovery journal. Core owns
+  authorization, execution generations, files and delivery. Native sessions are
+  caches and are not converted when switching Harnesses.
+- Run controls (`group_matrix.GroupRun`) in team chat and Task rooms. A stopped
+  Task is reported as `BLOCKED` through `matrix.group.task_stop`.
+- Task supplements and amend notices (`runtime_control.task_supplement`,
+  `admit_native_supplement`, `retire_native_supplement`), and `room_context`
+  continuation.
+- `task_coordination.include_task_rooms` / `requires_room_history`,
+  `Recovery.release_failed_turn` and retired-run notices.
+- Autonomous checks (`harness-health --autonomous-check`).
+
+## Open admission gates
+
+Local tests use a deterministic model fixture. Real-model runs (10 simple, 10
+complex), Harness switching and return-switch, fault drills and Collector-visible
+Trace acceptance are still required.

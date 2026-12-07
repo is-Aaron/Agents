@@ -72,7 +72,7 @@ func ValidRuntime(r string) bool {
 // SupportsAutonomousChecks reports whether the runtime implements model-driven patrols.
 func SupportsAutonomousChecks(runtime string) bool {
 	switch runtime {
-	case RuntimeOpenClaw, RuntimeQwenPaw, RuntimeCodex, RuntimeHermes, RuntimeClaudeCode, RuntimeDeepSeekHarness:
+	case RuntimeOpenClaw, RuntimeQwenPaw, RuntimeCodex, RuntimeHermes, RuntimeClaudeCode, RuntimeDeepSeekHarness, RuntimeOpenCode:
 		return true
 	default:
 		return false

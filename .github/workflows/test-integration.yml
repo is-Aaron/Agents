@@ -394,6 +394,7 @@ jobs:
           case "$HARNESS" in
             codex) key=CODEX_REF ;;
             claudecode) key=CLAUDECODE_REF ;;
+            opencode) key=OPENCODE_REF ;;
             *) exit 1 ;;
           esac
           ref=$(sed -n "s/^  $key: //p" .github/workflows/publish-harnesses.yml)
@@ -403,7 +404,7 @@ jobs:
         if: matrix.harness != 'openhuman'
         with:
           submodules: recursive
-          repository: agentteams-group/agentteams-harness-${{ matrix.harness }}
+          repository: ${{ matrix.harness == 'opencode' && 'is-Aaron/agentteams-harness-opencode' || format('agentteams-group/agentteams-harness-{0}', matrix.harness) }}
           ref: ${{ steps.harness.outputs.ref }}
           path: selected-harness
           persist-credentials: false
@@ -438,6 +439,31 @@ jobs:
             -e PYTHONPATH=/core/shared/lib/telemetry:/core/shared/lib \
             -v "$PWD:/core:ro" agentteams/ci-claudecode:latest \
             -ec 'python -m pip install pytest; python -m pytest /core/selected-harness/tests -q -p no:cacheprovider'
+      - uses: oven-sh/setup-bun@v2
+        if: matrix.harness == 'opencode'
+        with:
+          bun-version: 1.3.3
+      - uses: actions/setup-python@v5
+        if: matrix.harness == 'opencode'
+        with:
+          python-version: '3.11'
+      - name: Build and test OpenCode against this Core
+        if: matrix.harness == 'opencode'
+        working-directory: selected-harness
+        env:
+          AGENTTEAMS_TEST_CORE: ${{ github.workspace }}
+          PYTHONPATH: python:${{ github.workspace }}/shared/lib:${{ github.workspace }}/deepseek-harness/scripts
+        run: |
+          bun install --frozen-lockfile --registry https://registry.npmjs.org
+          bun run typecheck
+          bun run test
+          python -m pip install PyYAML==6.0.3
+          python -m unittest discover -s tests -p 'test_*.py'
+          docker build --build-context at="$GITHUB_WORKSPACE" \
+            --build-arg AGENTTEAMS_CONTROLLER_IMAGE=agentteams/agentteams-controller:latest \
+            -t agentteams/ci-opencode:latest .
+          docker run --rm --entrypoint python3 agentteams/ci-opencode:latest -c 'import agentteams_opencode.bridge, group_matrix, autonomous_checks'
+          docker run --rm --entrypoint sh agentteams/ci-opencode:latest -c '/opt/agentteams/harness-health --help | grep -q -- --autonomous-check'
 
   # Step 3: Run test shards in parallel, each on its own runner with isolated cluster
   integration-tests:

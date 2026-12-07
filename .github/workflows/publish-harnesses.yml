@@ -19,7 +19,7 @@ on:
         description: 'Build only one runtime when recovering a failed platform'
         type: choice
         default: all
-        options: [all, qwenpaw, hermes, deepseek, openhuman, codex, claudecode, openclaw]
+        options: [all, qwenpaw, hermes, deepseek, openhuman, codex, claudecode, opencode, openclaw]
       architecture:
         description: 'Build only one architecture; partial builds require publish=false'
         type: choice
@@ -37,6 +37,7 @@ env:
   REGISTRY: higress-registry.cn-hangzhou.cr.aliyuncs.com
   CODEX_REF: 1cab4e29c0900a4e020a82b8e8a6b968419aaca6
   CLAUDECODE_REF: 76872ebbe5ea0ba7a8c1deb4f76db8e4517ec9b8
+  OPENCODE_REF: a5a6ec908baa7ba7e67ccd79b262512fed9427fa
 
 jobs:
   prepare:
@@ -56,9 +57,11 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
-          [[ "$RUNTIME" =~ ^(all|openclaw|qwenpaw|hermes|deepseek|openhuman|codex|claudecode)$ ]] || exit 1
+          [[ "$RUNTIME" =~ ^(all|openclaw|qwenpaw|hermes|deepseek|openhuman|codex|claudecode|opencode)$ ]] || exit 1
           [[ "$ARCHITECTURE" =~ ^(all|amd64|arm64)$ ]] || exit 1
           [[ "$PUBLISH" != true || "$ARCHITECTURE" == all ]] || exit 1
+          # OpenCode builds staging candidates only until it passes Harness admission.
+          [[ "$PUBLISH" != true || "$RUNTIME" != opencode ]] || { echo "::error::OpenCode builds staging candidates only; rerun with publish=false"; exit 1; }
           # OpenClaw is manual compatibility only; OpenCode and Qoder are not released.
           runtimes='["qwenpaw","hermes","deepseek","openhuman","codex","claudecode"]'
           architectures='["amd64","arm64"]'
@@ -157,6 +160,12 @@ jobs:
           repository: agentteams-group/agentteams-harness-claudecode
           ref: ${{ env.CLAUDECODE_REF }}
           path: claudecode-harness
+      - uses: actions/checkout@v4
+        if: matrix.runtime == 'opencode'
+        with:
+          repository: is-Aaron/agentteams-harness-opencode
+          ref: ${{ env.OPENCODE_REF }}
+          path: opencode-harness
       - uses: ruby/setup-ruby@v1
         if: matrix.runtime == 'qwenpaw'
         with:

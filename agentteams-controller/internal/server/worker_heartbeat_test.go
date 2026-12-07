@@ -123,7 +123,7 @@ func TestNativeConfigCannotOverrideHeartbeatSwitch(t *testing.T) {
 }
 
 func TestAutonomousChecksAvailabilityAndConfiguration(t *testing.T) {
-	for _, runtime := range []string{"qwenpaw", "codex", "hermes", "claudecode", "deepseek-harness"} {
+	for _, runtime := range []string{"qwenpaw", "codex", "hermes", "claudecode", "deepseek-harness", "opencode"} {
 		t.Run(runtime, func(t *testing.T) {
 			worker := &v1beta1.Worker{Spec: v1beta1.WorkerSpec{Runtime: runtime}, Status: v1beta1.WorkerStatus{Phase: "Running"}}
 			view := workerToResponse(worker)

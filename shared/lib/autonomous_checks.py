@@ -16,7 +16,7 @@ import urllib.request
 
 from runtime_observability import event
 
-RUNTIMES = {"qwenpaw", "codex", "hermes", "claudecode", "deepseek-harness"}
+RUNTIMES = {"qwenpaw", "codex", "hermes", "claudecode", "deepseek-harness", "opencode"}
 ACTIVITY = Path("/tmp/agentteams-native-activity.lock")
 REASONS = {"waiting_user", "needs_verification", "blocked"}
 TERMINAL = {"completed", "cancelled", "archived", "done"}

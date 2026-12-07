@@ -11,6 +11,7 @@ import autonomous_checks as checks
 
 class AutonomousChecksTests(unittest.TestCase):
     def test_duration_and_native_activity(self):
+        self.assertIn("opencode", checks.RUNTIMES)
         self.assertEqual(checks.interval_seconds("1h30m"), 5400)
         for value in ("", "0m", "bad", "30d"):
             self.assertEqual(checks.interval_seconds(value), 0)

@@ -18,9 +18,20 @@ class HarnessPublicationTest(unittest.TestCase):
         expected = ['qwenpaw', 'hermes', 'deepseek', 'openhuman', 'codex', 'claudecode']
         self.assertIn("runtimes='" + json.dumps(expected, separators=(',', ':')) + "'", script)
         options = workflow[True]['workflow_dispatch']['inputs']['runtime']['options']
-        self.assertNotIn('opencode', options)
+        self.assertIn('opencode', options)
         self.assertNotIn('qoder', options)
         self.assertEqual(options[-1], 'openclaw')
+        self.assertIn('OPENCODE_REF', workflow['env'])
+
+    def test_opencode_is_a_staging_only_candidate(self):
+        workflow = yaml.safe_load((SCRIPT.parents[2] / '.github/workflows/publish-harnesses.yml').read_text())
+        script = workflow['jobs']['prepare']['steps'][0]['run']
+        self.assertIn('[[ "$PUBLISH" != true || "$RUNTIME" != opencode ]] || {', script)
+        steps = workflow['jobs']['harness-platform']['steps']
+        checkout = next(step for step in steps if step.get('if') == "matrix.runtime == 'opencode'")
+        self.assertEqual(checkout['with']['repository'], 'is-Aaron/agentteams-harness-opencode')
+        self.assertEqual(checkout['with']['ref'], '${{ env.OPENCODE_REF }}')
+        self.assertEqual(checkout['with']['path'], 'opencode-harness')
 
     def test_staging_only_build_cannot_publish_release_tags(self):
         workflow = yaml.safe_load((SCRIPT.parents[2] / '.github/workflows/publish-harnesses.yml').read_text())
@@ -100,6 +111,15 @@ if os.environ.get('FAIL_HARNESS_SMOKE') == '1' and sys.argv[1:4] == ['-C', 'deep
         self.assertEqual(code, 0)
         source_build = next(call for call in calls if call[:2] == ['docker', 'build'] and call[-1] == 'codex-harness')
         self.assertIn('AGENTTEAMS_CONTROLLER_IMAGE=registry.test/controller@sha256:123', source_build)
+
+    def test_opencode_source_build_uses_the_same_controller(self):
+        code, calls = self.exercise('opencode')
+        self.assertEqual(code, 0)
+        source_build = next(call for call in calls if call[:2] == ['docker', 'build'] and call[-1] == 'opencode-harness')
+        self.assertIn('AGENTTEAMS_CONTROLLER_IMAGE=registry.test/controller@sha256:123', source_build)
+        self.assertFalse(any(call[0] == 'make' for call in calls))
+        self.assertEqual(calls[-1], ['docker', 'push',
+            'registry.test/agentteams/agentteams-harness-opencode:candidate-arm64'])
 
     def test_unknown_runtime_never_builds_or_pushes(self):
         code, calls = self.exercise('unknown')

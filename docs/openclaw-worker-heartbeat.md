@@ -1,8 +1,9 @@
 # Worker autonomous checks
 
-OpenClaw, QwenPaw, Codex, Hermes, Claude Code and DeepSeek Harness can
-periodically call their configured model to inspect pending work. Autonomous
-checks consume model tokens. Ordinary Workers start with checks disabled.
+OpenClaw, QwenPaw, Codex, Hermes, Claude Code, DeepSeek Harness and the
+experimental OpenCode candidate can periodically call their configured model to
+inspect pending work. Autonomous checks consume model tokens. Ordinary Workers
+start with checks disabled.
 
 In Dashboard, open an agent and use **自主巡检**. Only the Manager or a
 platform administrator can change this setting. A managed Harness reports
