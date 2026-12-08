@@ -106,7 +106,8 @@ test("a supplement is confirmed before the next model request and committed from
     expect(done.stopped).toBe(false)
     expect(done.steers).toEqual({ "$steer": "delivered" })
     const messages = JSON.stringify(requests[1].messages)
-    expect(messages).toContain("[Matrix $steer from @lead:test]\\nAlso include the appendix.")
+    expect(messages).toContain(JSON.stringify(JSON.stringify({ event_id: "$steer", sender: "@lead:test",
+      body: "Also include the appendix." })).slice(1, -1))
     expect(messages.split("Also include the appendix.").length).toBe(2)
     const supplement = commits.find(commit => commit.event_key === "supplement-1")
     expect(supplement.native_ref).toBe(done.session_id + ":" + steerMessageID(done.session_id, "$steer"))

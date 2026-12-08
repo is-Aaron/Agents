@@ -191,6 +191,21 @@ class ReadinessTests(unittest.TestCase):
             with patch.dict(os.environ, {"AGENTTEAMS_CONSOLE_PORT": "invalid"}):
                 self.assertEqual(adapter.readiness()["status"], "starting")
 
+    def test_an_idle_health_connection_is_closed(self):
+        import socket
+        from agentteams_opencode import bridge as module
+        port = free_port()
+        with patch.dict(os.environ, {"AGENTTEAMS_CONSOLE_PORT": str(port)}), \
+                patch.object(module, "HEALTH_TIMEOUT_S", 0.5):
+            server = module.serve_health(Mock(ready=True))
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+                # Send nothing: the server must drop the connection after its timeout.
+                self.assertEqual(client.recv(1), b"")
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_a_supervised_boot_logs_runtime_ready_exactly_once(self):
         import contextlib
         import functools

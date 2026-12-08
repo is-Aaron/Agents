@@ -108,7 +108,8 @@ async function refreshTurn(creates: number) {
 }
 
 const userMessage = (body: any) => body.messages.some((message: any) => message.role === "user"
-  && JSON.stringify(message.content).includes("[Matrix $amend from @human:test]\\nAlso add a chart."))
+  && JSON.stringify(message.content).includes(JSON.stringify(JSON.stringify({ event_id: "$amend", sender: "@human:test",
+    body: "Also add a chart." })).slice(1, -1)))
 
 test("a create that meets new Human input adds it to the session before the next create", async () => {
   const { result, seen, bodies } = await refreshTurn(2)

@@ -51,6 +51,8 @@ HANDLED_TTL_S = 24 * 3600
 MCP_FILES = Path(".agentteams/mcp-files")
 MCP_FILE_TTL_S = 24 * 3600
 MCP_PRUNE_INTERVAL_S = 3600
+# Per-connection socket timeout: a slow client cannot hold health threads open.
+HEALTH_TIMEOUT_S = 5
 RETRYABLE = (ValueError, OSError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError, yaml.YAMLError)
 
 
@@ -821,6 +823,8 @@ def serve_health(bridge):
     The health adapter reads this, so the supervisor logs the boot's single runtime.ready.
     """
     class Health(BaseHTTPRequestHandler):
+        timeout = HEALTH_TIMEOUT_S
+
         def do_GET(self):
             ready = bridge.ready
             self.send_response(200 if ready else 503)

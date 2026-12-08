@@ -59,9 +59,10 @@ export class TurnControls {
     if (!this.started && !this.stopped) return { state: null }
     if (!this.active || this.stopped || this.phaseComplete()) return { state: "rejected" }
     if (request.source_key && !request.snapshot) throw Error("MissingSnapshot")
-    const sender = typeof request.sender === "string" && request.sender.startsWith("@") ? " from " + request.sender : ""
+    const sender = typeof request.sender === "string" && request.sender.startsWith("@") ? { sender: request.sender } : {}
+    // JSON, like the first input: text in the body cannot pose as another sender.
     const steer: Steer = { state: "queued", id: steerMessageID(this.sessionID(), eventID),
-      text: `[Matrix ${eventID}${sender}]\n${request.body}`,
+      text: "Matrix message:\n" + JSON.stringify({ event_id: eventID, ...sender, body: request.body }),
       source: request.source_key ? { key: request.source_key, snapshot: request.snapshot } : undefined }
     this.steers.set(eventID, steer)
     try {
