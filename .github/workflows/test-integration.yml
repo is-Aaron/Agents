@@ -386,7 +386,7 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - name: Read the pinned Harness commit
-        if: matrix.harness != 'openhuman'
+        if: matrix.harness == 'codex' || matrix.harness == 'claudecode'
         id: harness
         env:
           HARNESS: ${{ matrix.harness }}
@@ -394,21 +394,23 @@ jobs:
           case "$HARNESS" in
             codex) key=CODEX_REF ;;
             claudecode) key=CLAUDECODE_REF ;;
-            opencode) key=OPENCODE_REF ;;
             *) exit 1 ;;
           esac
           ref=$(sed -n "s/^  $key: //p" .github/workflows/publish-harnesses.yml)
           [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: matrix.harness != 'openhuman'
+        if: matrix.harness == 'codex' || matrix.harness == 'claudecode'
         with:
           submodules: recursive
-          repository: ${{ matrix.harness == 'opencode' && 'is-Aaron/agentteams-harness-opencode' || format('agentteams-group/agentteams-harness-{0}', matrix.harness) }}
+          repository: agentteams-group/agentteams-harness-${{ matrix.harness }}
           ref: ${{ steps.harness.outputs.ref }}
           path: selected-harness
           persist-credentials: false
+      # Resolve FROM against the locally loaded Controller, never a registry.
       - uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
       - name: Run Codex native controls and Trace checks
         if: matrix.harness == 'codex'
         run: |
@@ -449,9 +451,8 @@ jobs:
           python-version: '3.11'
       - name: Build and test OpenCode against this Core
         if: matrix.harness == 'opencode'
-        working-directory: selected-harness
+        working-directory: agent-runtime-harness/opencode
         env:
-          AGENTTEAMS_TEST_CORE: ${{ github.workspace }}
           PYTHONPATH: python:${{ github.workspace }}/shared/lib:${{ github.workspace }}/deepseek-harness/scripts
         run: |
           bun install --frozen-lockfile --registry https://registry.npmjs.org

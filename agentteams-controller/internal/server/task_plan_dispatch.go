@@ -14,6 +14,10 @@ import (
 	"github.com/agentscope-ai/AgentTeams/agentteams-controller/internal/oss"
 )
 
+// errTaskRoomMember holds back only the step whose assignee cannot join the
+// Task room; independent steps still dispatch and the failure is still returned.
+var errTaskRoomMember = errors.New("task room member unavailable")
+
 func (h *ProjectHandler) readTaskPlan(ctx context.Context, key, planID string) (map[string]any, taskPlan, []byte, error) {
 	body, err := h.oss.GetObject(ctx, key)
 	var main map[string]any
@@ -115,6 +119,7 @@ func (h *ProjectHandler) reconcileTaskPlan(ctx context.Context, key string) erro
 	}
 	nodes, _ := main["tasks"].([]any)
 	states := map[string]string{}
+	var blocked error
 	for _, item := range nodes {
 		node, _ := item.(map[string]any)
 		states[coordinationString(node, "task_id")] = coordinationString(node, "status")
@@ -155,11 +160,15 @@ func (h *ProjectHandler) reconcileTaskPlan(ctx context.Context, key string) erro
 		if !ready {
 			continue
 		}
-		if err := h.dispatchTaskPlanNode(ctx, key, plan, node); err != nil {
+		if err := h.dispatchTaskPlanNode(ctx, key, plan, node); errors.Is(err, errTaskRoomMember) {
+			if blocked == nil {
+				blocked = err
+			}
+		} else if err != nil {
 			return err
 		}
 	}
-	return nil
+	return blocked
 }
 
 func (h *ProjectHandler) dispatchTaskPlanNode(ctx context.Context, mainKey string, plan taskPlan, node map[string]any) error {
@@ -178,6 +187,18 @@ func (h *ProjectHandler) dispatchTaskPlanNode(ctx context.Context, mainKey strin
 		return fmt.Errorf("invalid execution node")
 	}
 	key := path.Join(path.Dir(path.Dir(mainKey)), id, "meta.json")
+	// The assignee must read its assignment in the Task room. Join it only before
+	// the assignment is sent, so later reconciles keep room removals.
+	var existing map[string]any
+	if body, err := h.oss.GetObject(ctx, key); err == nil {
+		_ = json.Unmarshal(body, &existing)
+	}
+	if state := coordinationString(existing, "status"); state == "" || state == "planned" || state == "prepared" {
+		if err := h.coordination.ensureTaskRoomWorker(ctx, coordinationString(main, "room_id"), plan.ActorName,
+			coordinationString(node, "assigned_to"), coordinationString(main, "team_id")); err != nil {
+			return fmt.Errorf("%w: %v", errTaskRoomMember, err)
+		}
+	}
 	actorRole, actorName := authpkg.RoleTeamLeader, plan.ActorName
 	handoffNote := ""
 	revision := coordinationString(node, "revision_of")

@@ -30,6 +30,9 @@ def plan(base, head, event, ref):
             'hack/versions.env', 'Makefile', '.github/workflows/test-integration.yml'}
         if path.startswith(('docs/', 'blog/', 'changelog/')) or re.fullmatch(r'README(?:\.[\w-]+)?\.md', path):
             continue
+        # In-tree Harnesses have their own workflow; the `ci:harness-<name>` label adds the native job.
+        if path.startswith('agent-runtime-harness/'):
+            continue
         if path.startswith(('install/', 'helm/agentteams/')):
             try:
                 before, after = (git('show', f'{revision}:{path}').decode() for revision in (base, head))

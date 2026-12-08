@@ -192,3 +192,71 @@ func (h *CoordinationHandler) ensureTaskPlanRoom(ctx context.Context, main map[s
 	}
 	return room.RoomID, nil
 }
+
+// ensureTaskRoomWorker joins one assigned Worker of the Leader's Team to an
+// existing Task room. Steps added after planning (rework, amend) can name a
+// Worker the room never invited.
+func (h *CoordinationHandler) ensureTaskRoomWorker(ctx context.Context, roomID, leaderName, workerName, teamName string) error {
+	if h.deps.MatrixClient == nil || h.deps.Provisioner == nil {
+		return fmt.Errorf("task room service unavailable")
+	}
+	if teamName == "" || !strings.HasPrefix(roomID, "!") {
+		return fmt.Errorf("task team unavailable")
+	}
+	leader, err := h.worker(ctx, leaderName)
+	if err != nil {
+		return err
+	}
+	team, err := h.memberTeam(ctx, leader.Name, "team_leader", teamName)
+	if err != nil {
+		return err
+	}
+	worker, err := h.worker(ctx, workerName)
+	if err != nil {
+		return err
+	}
+	if member, err := h.memberTeam(ctx, worker.Name, "worker", team.Name); err != nil || member.Name != team.Name {
+		return fmt.Errorf("assignee is not a Worker of the Task team")
+	}
+	userID := worker.Status.MatrixUserID
+	if !strings.HasPrefix(userID, "@") {
+		return fmt.Errorf("task room member unavailable")
+	}
+	token, err := h.deps.Provisioner.AgentMatrixToken(ctx, "worker", leader.Name)
+	if err != nil || token == "" {
+		return fmt.Errorf("task room inviter unavailable")
+	}
+	membership := func() (string, error) {
+		members, err := h.deps.MatrixClient.ListRoomMembersWithToken(ctx, roomID, token)
+		if err != nil {
+			return "", err
+		}
+		for _, member := range members {
+			if member.UserID == userID {
+				return member.Membership, nil
+			}
+		}
+		return "", nil
+	}
+	state, err := membership()
+	if err != nil || state == "join" {
+		return err
+	}
+	// A Worker that left or was removed is never re-joined automatically.
+	if state == "ban" || state == "leave" {
+		return fmt.Errorf("task room member was removed")
+	}
+	if state != "invite" {
+		if err := h.deps.MatrixClient.InviteToRoomWithToken(ctx, roomID, userID, token); err != nil {
+			return err
+		}
+	}
+	workerToken, err := h.deps.Provisioner.AgentMatrixToken(ctx, "worker", worker.Name)
+	if err != nil || h.deps.Provisioner.JoinRoomAs(ctx, roomID, workerToken) != nil {
+		return fmt.Errorf("task room worker membership pending")
+	}
+	if state, err = membership(); err != nil || state != "join" {
+		return fmt.Errorf("task room worker membership pending")
+	}
+	return nil
+}

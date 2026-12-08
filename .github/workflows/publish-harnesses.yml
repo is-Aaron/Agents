@@ -37,7 +37,6 @@ env:
   REGISTRY: higress-registry.cn-hangzhou.cr.aliyuncs.com
   CODEX_REF: 1cab4e29c0900a4e020a82b8e8a6b968419aaca6
   CLAUDECODE_REF: 76872ebbe5ea0ba7a8c1deb4f76db8e4517ec9b8
-  OPENCODE_REF: a5a6ec908baa7ba7e67ccd79b262512fed9427fa
 
 jobs:
   prepare:
@@ -160,12 +159,6 @@ jobs:
           repository: agentteams-group/agentteams-harness-claudecode
           ref: ${{ env.CLAUDECODE_REF }}
           path: claudecode-harness
-      - uses: actions/checkout@v4
-        if: matrix.runtime == 'opencode'
-        with:
-          repository: is-Aaron/agentteams-harness-opencode
-          ref: ${{ env.OPENCODE_REF }}
-          path: opencode-harness
       - uses: ruby/setup-ruby@v1
         if: matrix.runtime == 'qwenpaw'
         with:

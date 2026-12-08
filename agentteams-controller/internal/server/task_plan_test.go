@@ -26,6 +26,9 @@ type planTestMatrix struct {
 	foreignRoom  bool
 	joined       map[string]bool
 	joinBlocked  string
+	membership   map[string]string
+	invites      int
+	joins        int
 }
 
 func (m *planTestMatrix) CreateRoom(_ context.Context, request matrix.CreateRoomRequest) (*matrix.RoomInfo, error) {
@@ -51,12 +54,22 @@ func (m *planTestMatrix) GetRoomState(context.Context, string, string, string, s
 }
 func (m *planTestMatrix) ListRoomMembersWithToken(context.Context, string, string) ([]matrix.RoomMember, error) {
 	members := []matrix.RoomMember{}
+	seen := map[string]bool{}
 	for _, room := range m.rooms {
 		for _, user := range room.Invite {
 			state := "invite"
 			if m.joined[user] {
 				state = "join"
 			}
+			if m.membership[user] != "" {
+				state = m.membership[user]
+			}
+			seen[user] = true
+			members = append(members, matrix.RoomMember{UserID: user, Membership: state})
+		}
+	}
+	for user, state := range m.membership {
+		if !seen[user] {
 			members = append(members, matrix.RoomMember{UserID: user, Membership: state})
 		}
 	}
@@ -73,6 +86,7 @@ func (m *planTestMatrix) JoinRoom(_ context.Context, room, token string) error {
 	if m.joined == nil {
 		m.joined = map[string]bool{}
 	}
+	m.joins++
 	m.joined[m.UserID(strings.TrimSuffix(token, "-token"))] = true
 	return nil
 }
@@ -558,6 +572,7 @@ func (m *planTestMatrix) SetRoomState(_ context.Context, _, _, _ string, content
 	return nil
 }
 func (m *planTestMatrix) InviteToRoomWithToken(_ context.Context, _, user, _ string) error {
+	m.invites++
 	for key, room := range m.rooms {
 		room.Invite = append(room.Invite, user)
 		m.rooms[key] = room

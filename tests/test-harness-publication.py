@@ -21,17 +21,15 @@ class HarnessPublicationTest(unittest.TestCase):
         self.assertIn('opencode', options)
         self.assertNotIn('qoder', options)
         self.assertEqual(options[-1], 'openclaw')
-        self.assertIn('OPENCODE_REF', workflow['env'])
+        self.assertNotIn('OPENCODE_REF', workflow['env'])
 
     def test_opencode_is_a_staging_only_candidate(self):
         workflow = yaml.safe_load((SCRIPT.parents[2] / '.github/workflows/publish-harnesses.yml').read_text())
         script = workflow['jobs']['prepare']['steps'][0]['run']
         self.assertIn('[[ "$PUBLISH" != true || "$RUNTIME" != opencode ]] || {', script)
+        # The Harness is built from this repository, not a separate checkout.
         steps = workflow['jobs']['harness-platform']['steps']
-        checkout = next(step for step in steps if step.get('if') == "matrix.runtime == 'opencode'")
-        self.assertEqual(checkout['with']['repository'], 'is-Aaron/agentteams-harness-opencode')
-        self.assertEqual(checkout['with']['ref'], '${{ env.OPENCODE_REF }}')
-        self.assertEqual(checkout['with']['path'], 'opencode-harness')
+        self.assertFalse(any(step.get('if') == "matrix.runtime == 'opencode'" for step in steps))
 
     def test_staging_only_build_cannot_publish_release_tags(self):
         workflow = yaml.safe_load((SCRIPT.parents[2] / '.github/workflows/publish-harnesses.yml').read_text())
@@ -115,7 +113,7 @@ if os.environ.get('FAIL_HARNESS_SMOKE') == '1' and sys.argv[1:4] == ['-C', 'deep
     def test_opencode_source_build_uses_the_same_controller(self):
         code, calls = self.exercise('opencode')
         self.assertEqual(code, 0)
-        source_build = next(call for call in calls if call[:2] == ['docker', 'build'] and call[-1] == 'opencode-harness')
+        source_build = next(call for call in calls if call[:2] == ['docker', 'build'] and call[-1] == 'agent-runtime-harness/opencode')
         self.assertIn('AGENTTEAMS_CONTROLLER_IMAGE=registry.test/controller@sha256:123', source_build)
         self.assertFalse(any(call[0] == 'make' for call in calls))
         self.assertEqual(calls[-1], ['docker', 'push',

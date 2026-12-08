@@ -17,6 +17,8 @@
 #   REPLAY_TIMEOUT             Reply timeout secs    (default: 300)
 #   REPLAY_READY_TIMEOUT       Manager readiness timeout (default: 300)
 #   REPLAY_MANAGER_CONTAINER   Manager container name    (default: agentteams-manager)
+#   REPLAY_MATRIX_CONTAINER    Container running Tuwunel (default: agentteams-controller
+#                              when running, i.e. embedded mode; else the Manager container)
 
 set -e
 
@@ -40,6 +42,8 @@ if [ -f "${ENV_FILE}" ]; then
         [[ "${key}" =~ ^#.*$ || -z "${key}" ]] && continue
         # Trim whitespace
         key=$(echo "${key}" | xargs)
+        # Only plain variable names may be read indirectly or exported
+        [[ "${key}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
         # Only set if not already in environment
         if [ -z "${!key}" ]; then
             export "${key}=${value}"
@@ -61,11 +65,19 @@ MANAGER_CONTAINER="${REPLAY_MANAGER_CONTAINER:-agentteams-manager}"
 # interference and works even when the gateway port isn't directly accessible.
 USE_DOCKER_EXEC="${REPLAY_USE_DOCKER_EXEC:-0}"
 if [ "${USE_DOCKER_EXEC}" = "1" ]; then
+    MATRIX_CONTAINER="${REPLAY_MATRIX_CONTAINER:-}"
+    if [ -z "${MATRIX_CONTAINER}" ]; then
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx agentteams-controller; then
+            MATRIX_CONTAINER=agentteams-controller
+        else
+            MATRIX_CONTAINER="${MANAGER_CONTAINER}"
+        fi
+    fi
     MATRIX_URL="http://127.0.0.1:6167"
-    CURL_PREFIX="docker exec ${MANAGER_CONTAINER}"
+    CURL_PREFIX=(docker exec -i "${MATRIX_CONTAINER}")
 else
     MATRIX_URL="http://${MATRIX_DOMAIN}"
-    CURL_PREFIX=""
+    CURL_PREFIX=()
 fi
 
 # ============================================================
@@ -96,24 +108,27 @@ matrix_api() {
         auth_args+=(-H "Authorization: Bearer ${token}")
     fi
 
+    # The body goes through stdin so secrets stay out of process arguments.
     if [ -n "${data}" ]; then
-        ${CURL_PREFIX} curl -sf -X "${method}" \
+        printf '%s' "${data}" | "${CURL_PREFIX[@]}" curl -sf -X "${method}" \
             -H "Content-Type: application/json" \
             "${auth_args[@]}" \
-            -d "${data}" \
+            --data-binary @- \
             "${MATRIX_URL}${path}"
     else
-        ${CURL_PREFIX} curl -sf -X "${method}" \
+        "${CURL_PREFIX[@]}" curl -sf -X "${method}" \
             "${auth_args[@]}" \
-            "${MATRIX_URL}${path}"
+            "${MATRIX_URL}${path}" < /dev/null
     fi
 }
 
 # Login to Matrix, return access_token
 do_login() {
-    local resp
-    resp=$(matrix_api POST "/_matrix/client/v3/login" \
-        "{\"type\":\"m.login.password\",\"identifier\":{\"type\":\"m.id.user\",\"user\":\"${ADMIN_USER}\"},\"password\":\"${ADMIN_PASSWORD}\"}")
+    local body resp
+    # The password reaches jq through its environment, not its arguments.
+    body=$(REPLAY_LOGIN_PASSWORD="${ADMIN_PASSWORD}" jq -nc --arg user "${ADMIN_USER}" \
+        '{type: "m.login.password", identifier: {type: "m.id.user", user: $user}, password: env.REPLAY_LOGIN_PASSWORD}')
+    resp=$(matrix_api POST "/_matrix/client/v3/login" "${body}")
     echo "${resp}" | jq -r '.access_token // empty'
 }
 
@@ -314,8 +329,7 @@ else
 fi
 
 # Step 3: Wait for Manager agent to be ready
-# Use `openclaw gateway health` inside the container to confirm the gateway is running
-# and processing Matrix events, then verify Manager has joined the DM room.
+# An OpenClaw Manager must report a healthy gateway; every Manager must join the DM room.
 READY_TIMEOUT="${REPLAY_READY_TIMEOUT:-300}"
 READY_ELAPSED=0
 MANAGER_FULL_ID="@${MANAGER_USER}:${MATRIX_DOMAIN}"
@@ -324,7 +338,14 @@ log "Waiting for Manager agent to be ready..."
 
 # Phase 1: Wait for OpenClaw gateway to be healthy inside the container
 GATEWAY_READY=false
-while [ "${READY_ELAPSED}" -lt "${READY_TIMEOUT}" ]; do
+if ! docker inspect -f '{{.State.Running}}' "${MANAGER_CONTAINER}" 2>/dev/null | grep -qx true; then
+    error "Manager container ${MANAGER_CONTAINER} is not running. Check: docker ps -a"
+fi
+if ! docker exec "${MANAGER_CONTAINER}" sh -c 'command -v openclaw' >/dev/null 2>&1; then
+    GATEWAY_READY=true
+    log "Manager is not OpenClaw; checking Matrix room membership only"
+fi
+while [ "${GATEWAY_READY}" != "true" ] && [ "${READY_ELAPSED}" -lt "${READY_TIMEOUT}" ]; do
     if docker exec "${MANAGER_CONTAINER}" openclaw gateway health --json 2>/dev/null | grep -q '"ok"' 2>/dev/null; then
         GATEWAY_READY=true
         log "Manager OpenClaw gateway is healthy"
@@ -354,7 +375,7 @@ while [ "${READY_ELAPSED}" -lt "${READY_TIMEOUT}" ]; do
 done
 
 if ! echo "${MEMBERS}" | grep -q "${MANAGER_FULL_ID}" 2>/dev/null; then
-    error "Manager did not join the room within ${READY_TIMEOUT}s. Gateway is healthy but Matrix channel may not be configured."
+    error "Manager did not join the room within ${READY_TIMEOUT}s. Its Matrix channel may not be configured; check: docker logs ${MANAGER_CONTAINER}"
 fi
 
 # Step 4: Send message

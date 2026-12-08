@@ -18,6 +18,7 @@ AgentTeams/
 ├── hermes/              # Pinned submodule: agentteams-group/agentteams-harness-hermes
 ├── deepseek-harness/    # Pinned submodule: agentteams-group/agentteams-harness-deepseek
 ├── openhuman/           # Git submodule: agentteams-group/agentteams-harness-openhuman
+├── agent-runtime-harness/opencode/  # In-tree OpenCode Worker/Leader Harness (experimental)
 ├── openclaw-base/       # Base image: Ubuntu + Node.js + bundled agent assets + mcporter
 ├── shared/lib/          # Shared shell libs copied into images (agentteams-env.sh, render-skills.sh, …)
 ├── install/             # Install documentation, import/upgrade helpers and tests; full installer lives in website repo

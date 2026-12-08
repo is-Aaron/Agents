@@ -53,6 +53,13 @@ class PlanTests(unittest.TestCase):
         for path in ['manager/scripts/start.sh', 'Makefile', 'hack/versions.env', 'tests/test-03-assign-task.sh']:
             self.assertTrue(self.plan(path)['run_models'], path)
 
+    def test_in_tree_harness_changes_skip_core_integration(self):
+        result = self.plan('agent-runtime-harness/opencode/src/driver.ts')
+        self.assertFalse(result['run_builds'] or result['run_models'])
+        result = self.plan('agent-runtime-harness/opencode/src/driver.ts', labels=['ci:harness-opencode'])
+        self.assertEqual(result['native_harnesses'], ['opencode'])
+        self.assertTrue(result['run_builds'])
+
     def test_pipeline_changes_keep_build_and_controller_checks_without_models(self):
         for path in ['.github/workflows/build.yml', 'qwenpaw/tests/test_integration_workflow.py']:
             result = self.plan(path)

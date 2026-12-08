@@ -1,0 +1,7 @@
+.git
+node_modules
+.venv
+output
+**/__pycache__
+build
+*.egg-info

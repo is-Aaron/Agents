@@ -173,10 +173,10 @@ build-agentteams-controller: stage-agent-assets ## Build agentteams-controller i
 		./agentteams-controller/
 	@rm -rf ./agentteams-controller/agent ./agentteams-controller/plugins
 
-OPENCODE_HARNESS_DIR ?= opencode-harness
+OPENCODE_HARNESS_DIR ?= agent-runtime-harness/opencode
 LOCAL_OPENCODE_WORKER ?= agentteams/agentteams-harness-opencode:latest
 .PHONY: build-opencode-worker
-build-opencode-worker: build-agentteams-controller ## Build experimental OpenCode Worker/Leader image from its independent checkout
+build-opencode-worker: build-agentteams-controller ## Build experimental OpenCode Worker/Leader image
 	docker build $(PLATFORM_FLAG) --build-context at=. $(DOCKER_BUILD_ARGS) \
 		--build-arg AGENTTEAMS_CONTROLLER_IMAGE=$(LOCAL_CONTROLLER_BUILD_IMAGE) \
 		-t $(LOCAL_OPENCODE_WORKER) $(OPENCODE_HARNESS_DIR)
